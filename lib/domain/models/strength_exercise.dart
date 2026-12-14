@@ -1,4 +1,4 @@
-import '../exeptions/training_planner_exeption.dart';
+import '../exceptions/training_planner_exception.dart';
 import 'exercise.dart';
 
 final class StrengthExercise extends Exercise {
@@ -39,26 +39,31 @@ final class StrengthExercise extends Exercise {
     return '$name: $_sets sets of $_reps reps at $_weight kg';
   }
 
-  String oneRepMax() {
-    if (_reps < 8){
-      double max = _weight * (36 - (37 - _reps)); //calculated with Brzycki formula 
-      return 'Estimated one rep max: $max';
-    }else{
-      return 'To estimate one rep max use 1-8 rep range.';
+double? estimateOneRepMax() {
+    if (_reps > 8 || _weight == 0) {
+      return null;
     }
-    
+    return _weight * (36 / (37 - _reps));
+  }
+
+  String oneRepMax() {
+    final max = estimateOneRepMax();
+    if (max == null) {
+      return 'To estimate one rep max use 1-8 rep range with weight > 0.';
+    }
+    return 'Estimated one rep max: ${max.toStringAsFixed(1)} kg';
   }
 
   static int _validatePositiveInt(int value){
     if (value <= 0){
-      throw InvalidExerciseDataExeption('Positive value expected!');
+      throw InvalidExerciseDataException('Positive value expected!');
     }
     return value;
   }
 
   static double _validateNonNegativeDouble(double value){
     if (value < 0){
-      throw InvalidExerciseDataExeption('Non negative value expected!');
+      throw InvalidExerciseDataException('Non negative value expected!');
     }
     return value;
   }

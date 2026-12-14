@@ -1,20 +1,20 @@
-import '../exeptions/training_planner_exeption.dart';
+import '../exceptions/training_planner_exception.dart';
 
 abstract class Exercise {
   String _name;
   
-  Exercise({required String name}) : _name = _valdateName(name);
+  Exercise({required String name}) : _name = _validateName(name);
 
   String get name {return _name;}
 
   void rename(String newName) {
-    _name = _valdateName(newName);
+    _name = _validateName(newName);
   }
 
-  static String _valdateName(String value) {
+  static String _validateName(String value) {
     final trimmed = value.trim();
     if (trimmed.isEmpty) {
-      throw const InvalidExerciseDataExeption('Exercise name cannot be empty.');
+      throw const InvalidExerciseDataException('Exercise name cannot be empty.');
     }
     return trimmed;
   }
