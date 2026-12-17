@@ -1,10 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plate_log/domain/exceptions/training_planner_exception.dart';
+import 'package:plate_log/domain/models/exercise_volume.dart';
 import 'package:plate_log/domain/models/strength_exercise.dart';
 
 void main() {
   group('StrengthExercise - valid behavior and state updates', () {
-    test('creates exercise, trims name, and calculates volume correctly', () {
+    test('creates exercise, trims name, and calculates volume in kilograms', () {
       final exercise = StrengthExercise(
         name: '  Bench Press  ',
         sets: 4,
@@ -16,10 +17,9 @@ void main() {
       expect(exercise.sets, 4);
       expect(exercise.reps, 8);
       expect(exercise.weight, 80.0);
-      expect(exercise.calculateVolume(), 2560.0);
       expect(
-        exercise.getSummary(),
-        'Bench Press: 4 sets of 8 reps at 80.0 kg',
+        exercise.calculateVolume(),
+        ExerciseVolume(value: 2560.0, unit: VolumeUnit.kilograms),
       );
     });
 
@@ -32,7 +32,10 @@ void main() {
       );
 
       expect(pushUps.weight, 0.0);
-      expect(pushUps.calculateVolume(), 0.0);
+      expect(
+        pushUps.calculateVolume(),
+        ExerciseVolume(value: 0.0, unit: VolumeUnit.kilograms),
+      );
     });
 
     test('renames exercise and trims whitespace', () {
@@ -61,7 +64,10 @@ void main() {
       expect(exercise.sets, 3);
       expect(exercise.reps, 5);
       expect(exercise.weight, 125.0);
-      expect(exercise.calculateVolume(), 1875.0);
+      expect(
+        exercise.calculateVolume(),
+        ExerciseVolume(value: 1875.0, unit: VolumeUnit.kilograms),
+      );
     });
   });
 
@@ -75,7 +81,6 @@ void main() {
       );
 
       expect(exercise.estimateOneRepMax(), 140.0);
-      expect(exercise.oneRepMax(), 'Estimated one rep max: 140.0 kg');
     });
 
     test('calculates 1RM using Brzycki formula for 1-8 rep range', () {
@@ -93,18 +98,17 @@ void main() {
       );
 
       expect(fiveReps.estimateOneRepMax(), 112.5);
-      expect(fiveReps.oneRepMax(), 'Estimated one rep max: 112.5 kg');
       expect(eightReps.estimateOneRepMax(), closeTo(124.14, 0.01));
     });
 
-    test('returns null and guidance message when reps exceed 8 or weight is 0', () {
+    test('returns null when reps exceed 8 or weight is 0', () {
       final highReps = StrengthExercise(
         name: 'Bench Press',
         sets: 3,
         reps: 9,
         weight: 80.0,
       );
-      final bodyweightOnly = StrengthExercise(
+      final noExternalWeight = StrengthExercise(
         name: 'Pull-ups',
         sets: 3,
         reps: 5,
@@ -112,35 +116,65 @@ void main() {
       );
 
       expect(highReps.estimateOneRepMax(), isNull);
-      expect(
-        highReps.oneRepMax(),
-        'To estimate one rep max use 1-8 rep range with weight > 0.',
-      );
-      expect(bodyweightOnly.estimateOneRepMax(), isNull);
+      expect(noExternalWeight.estimateOneRepMax(), isNull);
     });
   });
 
   group('StrengthExercise - validation and custom exceptions', () {
-    test('throws InvalidExerciseDataException for invalid constructor arguments', () {
+    test('throws InvalidExerciseDataException for blank name', () {
       expect(
         () => StrengthExercise(name: '   ', sets: 3, reps: 10, weight: 50.0),
         throwsA(isA<InvalidExerciseDataException>()),
       );
+    });
 
+    test('throws InvalidExerciseDataException for non-positive sets or reps', () {
       expect(
         () => StrengthExercise(name: 'Row', sets: 0, reps: 10, weight: 50.0),
-        throwsA(isA<InvalidExerciseDataException>()),
+        throwsA(
+          isA<InvalidExerciseDataException>().having(
+            (e) => e.message,
+            'message',
+            'Sets must be greater than 0.',
+          ),
+        ),
       );
 
       expect(
         () => StrengthExercise(name: 'Row', sets: 3, reps: -5, weight: 50.0),
-        throwsA(isA<InvalidExerciseDataException>()),
+        throwsA(
+          isA<InvalidExerciseDataException>().having(
+            (e) => e.message,
+            'message',
+            'Reps must be greater than 0.',
+          ),
+        ),
       );
+    });
 
-      expect(
-        () => StrengthExercise(name: 'Row', sets: 3, reps: 10, weight: -1.0),
-        throwsA(isA<InvalidExerciseDataException>()),
-      );
+    test('throws InvalidExerciseDataException for negative or non-finite weight', () {
+      for (final invalidWeight in [
+        -1.0,
+        double.nan,
+        double.infinity,
+        double.negativeInfinity,
+      ]) {
+        expect(
+          () => StrengthExercise(
+            name: 'Row',
+            sets: 3,
+            reps: 10,
+            weight: invalidWeight,
+          ),
+          throwsA(
+            isA<InvalidExerciseDataException>().having(
+              (e) => e.message,
+              'message',
+              'Weight must be a finite non-negative value.',
+            ),
+          ),
+        );
+      }
     });
 
     test('keeps previous state unchanged when updateParameters throws exception', () {
@@ -155,7 +189,14 @@ void main() {
         () => exercise.updateParameters(sets: 5, weight: -10.0),
         throwsA(isA<InvalidExerciseDataException>()),
       );
+      expect(exercise.sets, 4);
+      expect(exercise.reps, 8);
+      expect(exercise.weight, 45.0);
 
+      expect(
+        () => exercise.updateParameters(sets: 0, weight: 60.0),
+        throwsA(isA<InvalidExerciseDataException>()),
+      );
       expect(exercise.sets, 4);
       expect(exercise.reps, 8);
       expect(exercise.weight, 45.0);

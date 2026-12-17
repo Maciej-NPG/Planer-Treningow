@@ -1,5 +1,6 @@
 import '../exceptions/training_planner_exception.dart';
 import 'exercise.dart';
+import 'exercise_volume.dart';
 
 final class StrengthExercise extends Exercise {
   int _sets;
@@ -11,18 +12,22 @@ final class StrengthExercise extends Exercise {
     required int sets,
     required int reps,
     required double weight,
-  }) : _sets = _validatePositiveInt(sets),
-       _reps = _validatePositiveInt(reps),
-       _weight = _validateNonNegativeDouble(weight);
+  }) : _sets = _validatePositiveInt(sets, 'Sets'),
+       _reps = _validatePositiveInt(reps, 'Reps'),
+       _weight = _validateNonNegativeDouble(weight, 'Weight');
 
-  int get sets {return _sets;}
-  int get reps {return _reps;}
-  double get weight {return _weight;}
+  int get sets => _sets;
+  int get reps => _reps;
+  double get weight => _weight;
 
-  void updateParameters({int? sets, int? reps, double? weight}){
-    final nextSets = sets != null ? _validatePositiveInt(sets) : _sets;
-    final nextReps = reps != null ? _validatePositiveInt(reps) : _reps;
-    final nextWeight = weight != null ? _validateNonNegativeDouble(weight) : _weight;
+  void updateParameters({int? sets, int? reps, double? weight}) {
+    final nextSets =
+        sets != null ? _validatePositiveInt(sets, 'Sets') : _sets;
+    final nextReps =
+        reps != null ? _validatePositiveInt(reps, 'Reps') : _reps;
+    final nextWeight = weight != null
+        ? _validateNonNegativeDouble(weight, 'Weight')
+        : _weight;
 
     _sets = nextSets;
     _reps = nextReps;
@@ -30,40 +35,32 @@ final class StrengthExercise extends Exercise {
   }
 
   @override
-  double calculateVolume() {
-    return _sets * _reps * _weight;
-  }
+  ExerciseVolume calculateVolume() => ExerciseVolume(
+    value: _sets * _reps * _weight,
+    unit: VolumeUnit.kilograms,
+  );
 
-  @override
-  String getSummary() {
-    return '$name: $_sets sets of $_reps reps at $_weight kg';
-  }
-
-double? estimateOneRepMax() {
+  /// Estimates one-rep max using the Brzycki formula for 1-8 reps.
+  /// Returns null when reps exceed 8 or weight is 0.
+  double? estimateOneRepMax() {
     if (_reps > 8 || _weight == 0) {
       return null;
     }
     return _weight * (36 / (37 - _reps));
   }
 
-  String oneRepMax() {
-    final max = estimateOneRepMax();
-    if (max == null) {
-      return 'To estimate one rep max use 1-8 rep range with weight > 0.';
-    }
-    return 'Estimated one rep max: ${max.toStringAsFixed(1)} kg';
-  }
-
-  static int _validatePositiveInt(int value){
-    if (value <= 0){
-      throw InvalidExerciseDataException('Positive value expected!');
+  static int _validatePositiveInt(int value, String fieldName) {
+    if (value <= 0) {
+      throw InvalidExerciseDataException('$fieldName must be greater than 0.');
     }
     return value;
   }
 
-  static double _validateNonNegativeDouble(double value){
-    if (value < 0){
-      throw InvalidExerciseDataException('Non negative value expected!');
+  static double _validateNonNegativeDouble(double value, String fieldName) {
+    if (!value.isFinite || value < 0) {
+      throw InvalidExerciseDataException(
+        '$fieldName must be a finite non-negative value.',
+      );
     }
     return value;
   }
